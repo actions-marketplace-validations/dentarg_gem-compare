@@ -17,6 +17,15 @@ class ParseDiffTest < Test::Unit::TestCase
     assert_equal expected, ParseDiff.parse(input)
   end
 
+  def test_ignores_gem_names_that_look_like_options
+    input = <<~DIFF
+      -    --debug (1.0.0)
+      +    --debug (1.0.1)
+    DIFF
+
+    assert_equal({}, ParseDiff.parse(input))
+  end
+
   def test_multiple_bumps
     fixture  = File.join(__dir__, "fixtures", "sentry.diff")
     input    = File.read(fixture)

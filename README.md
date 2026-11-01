@@ -29,6 +29,8 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 ````
 
+The `if` above matters: with `pull_request_target` the job has a write token, so keep it to pull requests from your own repository or Dependabot. The action only reads the pull request's files, and runs nothing from its checkout.
+
 With the above workflow, to re-run the action, have Dependabot close and re-open the pull request:
 
 ```bash

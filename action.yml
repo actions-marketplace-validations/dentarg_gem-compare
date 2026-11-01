@@ -27,53 +27,66 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - uses: actions/checkout@v6
+    # The pull request controls these files, and pull_request_target gives this
+    # job a write token. Only read them, nothing below runs from here.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      if: ${{ inputs.pr_diff == '' }}
       with:
-        ref: ${{ github.event.pull_request.head.sha }} # https://github.com/actions/checkout#checkout-pull-request-head-commit-instead-of-merge-commit
+        ref: ${{ github.event.pull_request.head.sha }} # https://github.com/actions/checkout#checkout-pull-request-head-commit-instead-of-me
         fetch-depth: 2 # https://github.com/actions/checkout#checkout-head
+        path: .gem-compare-pull-request
+        persist-credentials: false
 
-    - uses: ruby/setup-ruby@v1
+    - uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1
       with:
         ruby-version: ruby
+        bundler: none
+        working-directory: ${{ runner.temp }}
 
     # Ensure our scripts can be found when running the action
     # https://docs.github.com/en/actions/creating-actions/creating-a-composite-action#creating-an-action-metadata-file
-    - run: echo "${{ github.action_path }}" >> $GITHUB_PATH
+    - run: echo "$GITHUB_ACTION_PATH" >> "$GITHUB_PATH"
       shell: bash
-
-    - name: Get pull request number
-      shell: bash
-      run: |
-        echo "PR_NUMBER=${{ github.event.pull_request.number || inputs.pr_number }}" >> $GITHUB_ENV
 
     - name: Get pull request diff from input
       if: ${{ inputs.pr_diff != '' }}
       shell: bash
       run: |
+        delimiter="EOF_$(openssl rand -hex 16)"
         {
-          echo 'PR_DIFF<<EOF'
-          cat ${{ inputs.pr_diff }}
-          echo EOF
+          echo "PR_DIFF<<$delimiter"
+          cat "$PR_DIFF_FILE"
+          echo "$delimiter"
         } >> "$GITHUB_ENV"
+      env:
+        PR_DIFF_FILE: ${{ inputs.pr_diff }}
 
     - name: Get pull request diff from repo
       if: ${{ inputs.pr_diff == '' }}
       shell: bash
       run: |
+        delimiter="EOF_$(openssl rand -hex 16)"
         {
-          echo 'PR_DIFF<<EOF'
-          git diff HEAD^ HEAD -- "${{ inputs.lockfile }}"
-          echo EOF
+          echo "PR_DIFF<<$delimiter"
+          git -C .gem-compare-pull-request diff HEAD^ HEAD -- "$LOCKFILE"
+          echo "$delimiter"
         } >> "$GITHUB_ENV"
+      env:
+        LOCKFILE: ${{ inputs.lockfile }}
 
     - name: Run gem install skillnad
       shell: bash
+      working-directory: ${{ runner.temp }}
       run: |
-        with_retries gem install skillnad --version ${{ inputs.gem_compare_version }} || true
+        with_retries gem install skillnad --version "$GEM_COMPARE_VERSION" || true
+      env:
+        GEM_COMPARE_VERSION: ${{ inputs.gem_compare_version }}
 
     - name: Run compare steps
       shell: bash
+      working-directory: ${{ runner.temp }}
       run: |
         compare_gem_versions
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}

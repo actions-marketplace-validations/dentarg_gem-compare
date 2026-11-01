@@ -3,7 +3,7 @@
 class ParseDiff
   def self.parse(input)
     versions    = Hash.new { |hash, key| hash[key] = [] }
-    versions_re = %r{\A(-|\+)    (?<gem>((\w|-))+) \((?<version>(\.|\d)+)(-(?<platform>.*))*\)\z}
+    versions_re = %r{\A(-|\+)    (?<gem>\w(\w|-)*) \((?<version>(\.|\d)+)(-(?<platform>.*))*\)\z}
 
     input.each_line do |line|
       $stderr.puts "line=#{line.inspect}" if ENV.key?("DEBUG")
